@@ -1,0 +1,27 @@
+name: Scheduler checks
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  scheduler:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: docker compose up -d
+      - name: Wait for database and search
+        run: |
+          timeout 150 bash -c 'until docker compose exec -T db pg_isready -U postgres && curl -fsS "http://localhost:9200/_cluster/health?wait_for_status=yellow"; do sleep 2; done'
+      - run: node tests/integration.mjs
+        env:
+          REDIS_PORT: "6380"
+          TEST_DATABASE_URL: postgres://postgres:scheduler@localhost:5432/scheduler
+      - if: failure()
+        run: docker compose logs --tail=60

@@ -1,0 +1,18 @@
+x-app: &app
+  build: .
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    PORT: 3001
+    DATABASE_URL: postgres://postgres:scheduler@db:5432/scheduler
+    REDIS_HOST: redis
+    REDIS_PORT: 6379
+    ELASTIC_URL: http://search:9200
+  depends_on: [db, redis, search]
+services:
+  api:
+    <<: *app
+    ports: ["127.0.0.1:3001:3001"]
+  worker:
+    <<: *app
+    command: ["node", "--import", "tsx", "server/worker.ts"]
